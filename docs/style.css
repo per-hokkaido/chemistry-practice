@@ -58,11 +58,24 @@ mark{background:none;color:var(--red);border-radius:3px;padding:1px 2px;-webkit-
 .round{list-style:none;padding:0;margin:8px 0 14px}.round li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.round i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--empty)}
 
 /* 色の見本・色カード */
-.colors{width:100%;text-align:left;color:var(--ink);background:var(--card);border-radius:14px;padding:10px 14px;margin-top:12px}
-.dotsrow{display:grid;grid-template-columns:repeat(24,1fr);gap:3px}.dotsrow i{aspect-ratio:1;border-radius:3px;border:1px solid #7d8f96}.dotsrow .yet{border:1px dashed var(--line);background:var(--empty)}
+.colors{width:100%;text-align:left;color:var(--ink);background:var(--card);border-radius:14px;padding:10px 12px}
+.dotsrow{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}.dotsrow i{aspect-ratio:1;border-radius:3px;border:1px solid #7d8f96}.dotsrow .yet{border:1px dashed var(--line);background:var(--empty)}
 .tube{flex:none;width:30px;height:44px;background:#fff;border-radius:6px;padding:2px;border:1px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips>span{display:flex;gap:8px;align-items:center;font-size:.85rem;line-height:1.35}.chips b,.chips small{display:inline-block}.chips b{display:block;font-size:.95rem}.chips small{color:var(--sub)}
 .wall{display:grid;gap:12px;margin:12px 0 16px}.wall .tube{width:38px;height:54px}
 .when{color:var(--sub);font-size:.92rem;margin:0 0 10px}.result{margin-bottom:2px}
 .flash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px 0}.flash h1{font-size:1.9rem;margin:0}.flash p{color:var(--sub);margin:.3em 0}
 .flash .tube{width:150px;height:216px;border-radius:18px;padding:14px;margin:18px 0}.flash .answer{color:var(--ink);font-size:1.2rem}.flash .answer b{font-size:1.6rem}
+.decks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:stretch}.decks .area-head{font-size:.9rem}.dotsrow .got{background:var(--main);border-color:var(--main)}
+.compare{width:100%;margin-top:10px;font-size:.95rem;min-height:44px;padding:6px 14px}
+/* 構造式：文字も図形なので、どの端末でも同じ形に見える */
+.fk{fill:var(--ink)}.fr{fill:var(--red)}.ft{fill:var(--ok)}.sk,.sr,.st{fill:none;stroke-width:1.7;stroke-linecap:round}.sk{stroke:var(--ink)}.sr{stroke:var(--red)}.st{stroke:var(--ok)}
+figure{margin:0}figure svg{display:block;max-width:100%;height:auto}figcaption{font-size:.85rem;margin-top:2px}
+.shapes{display:grid;gap:12px;margin-top:10px}.shapes figure{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.shapes figcaption{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-weight:600}
+em.mr,em.mt{font-style:normal;font-weight:700;font-size:.78rem;line-height:1.5;border:1.5px solid;border-radius:5px;padding:0 6px;display:inline-block;margin:0 3px 3px 0}.shapes em{margin:0}em.mr{color:var(--red)}em.mt{color:var(--ok)}
+.paper{width:100%;min-height:170px;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 12px;margin:14px 0}.paper svg{zoom:1.15;max-width:100%;height:auto}.paper span{color:var(--sub);font-size:1.1rem}
+.flash h1{overflow-wrap:anywhere}.flash ul{text-align:left;margin:.4em 0;padding-left:1.3em}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0}.step h3{margin:0 0 8px;font-size:1rem}.arrow{color:var(--sub);font-size:.9rem;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:.95rem;background:var(--card);margin:8px 0 14px}th,td{border:1px solid var(--line);padding:8px;text-align:left}.tests th:not(:first-child),.tests td:not(:first-child){text-align:center;width:84px}.tests td:not(:first-child){font-size:1.4rem}.tests th{font-size:.82rem}.tests svg{zoom:.8}
+.opt .shapes em.mr{color:var(--red)}.opt .shapes em.mt{color:var(--ok)}
+.decks .colors{display:flex;flex-direction:column;justify-content:flex-start}.decks .area-head{flex-wrap:wrap;gap:0 6px}.decks .area-head>*{white-space:nowrap}

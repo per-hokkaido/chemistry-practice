@@ -11,6 +11,8 @@
 | `docs/data.json` | 問題データ。手で編集せず、下のコマンドで作り直す |
 | `tools/sheet_keys.tsv` | 赤シートで隠す語句。書きかえたら、下のコマンドで反映する |
 | `tools/colors.tsv` | 色の見本と色カードの元データ。`id` は学習記録と結びつくので変えない |
+| `tools/structures.json` | 構造式の図と説明。描くプログラムは `tools/structures/`（rdkit と fonttools が必要） |
+| `tools/structure_links.tsv` | どの記述にどの構造式を出すか |
 | `tools/build_data.py` | sqlite から `data.json` を作る |
 | `capacitor.config.json` | App Store版にするための設定 |
 

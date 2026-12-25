@@ -85,7 +85,8 @@ function showHome() {
       <p class="legend"><span><i class="ok"></i>正解 ${done - wrong}</span><span><i class="ng"></i>要復習 ${wrong}</span></p></div>
     ${installNote()}
     <div class="plate">${rows}</div>
-    ${colorRow()}
+    <div class="decks">${deckButton('color')}${deckButton('shape')}</div>
+    <button class="compare" id="compare">構造式を並べて比べる</button>
     <details class="record"><summary>学習の記録</summary>
       <p>${S.attempts.length ? `これまでの解答 ${S.attempts.filter((a) => a.k !== 'c').length}回。最後の保存は${new Date(S.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}。` : 'まだ記録はありません。'}答えるたびに、この端末へ自動で保存します。</p>
       <div class="tools"><button id="export">記録を書き出す</button><button id="import">記録を読み込む</button><button id="reset">記録を消す</button></div></details>
@@ -143,36 +144,74 @@ function colorChips(option, shown) {
   ids.forEach((i) => shown.add(i));
   return ids.length ? `<div class="chips">${ids.map((i) => `<span>${tube(D.colors[i])}<span>${esc(D.colors[i][0])}<b>${D.colors[i][3]}</b><small>${D.colors[i][2]}</small></span></span>`).join('')}</div>` : '';
 }
-function cardState() { // 色カードごとの最新の結果
+function shapeChips(option, shown) {
+  const ids = (D.shapes[option] || []).filter((i) => !shown.has(i));
+  ids.forEach((i) => shown.add(i));
+  return ids.length ? `<div class="shapes">${ids.map((i) => shape(i)).join('')}</div>` : '';
+}
+const tagOf = (s) => s.group.split('・').map((g) => `<em class="${/C=C|炭素間/.test(g) ? 'mt' : 'mr'}">${esc(g)}</em>`).join('');
+const shape = (i, tag = true) => { const s = D.structures[i]; return `<figure>${s.svg}<figcaption>${esc(s.name)}${tag ? tagOf(s) : ''}</figcaption></figure>`; };
+
+/* カード（色・構造式）。記録はどちらも k:'c' で、id で区別する */
+const DECKS = {
+  color: { title: '色カード', flip: '色を見る', ids: () => Object.keys(D.colors) },
+  shape: { title: '構造式カード', flip: '構造式を見る', ids: () => Object.keys(D.structures) },
+};
+function cardState() { // カードごとの最新の結果
   const m = new Map();
-  for (const a of S.attempts) if (a.k === 'c' && D.colors[a.id]) m.set(a.id, a);
+  for (const a of S.attempts) if (a.k === 'c') m.set(a.id, a);
   return m;
 }
-function colorRow() {
-  const m = cardState(), ids = Object.keys(D.colors), n = ids.filter((i) => m.get(i)?.ok).length;
-  return `<button class="colors" id="cards" aria-label="色カード。${ids.length}枚中${n}枚を覚えた"><span class="area-head"><b>色カード</b><span>${n} / ${ids.length}</span></span>
-    <span class="dotsrow" aria-hidden="true">${ids.map((i) => (m.get(i)?.ok ? `<i style="background:${D.colors[i][4] === 'none' ? '#eef4f7' : D.colors[i][4]}"></i>` : '<i class="yet"></i>')).join('')}</span></button>`;
+function deckButton(kind) {
+  const m = cardState(), ids = DECKS[kind].ids(), n = ids.filter((i) => m.get(i)?.ok).length;
+  const cell = (i) => (!m.get(i)?.ok ? '<i class="yet"></i>' : kind === 'color' ? `<i style="background:${D.colors[i][4] === 'none' ? '#eef4f7' : D.colors[i][4]}"></i>` : '<i class="got"></i>');
+  return `<button class="colors" data-deck="${kind}" aria-label="${DECKS[kind].title}。${ids.length}枚中${n}枚を覚えた"><span class="area-head"><b>${DECKS[kind].title}</b><span>${n} / ${ids.length}</span></span>
+    <span class="dotsrow" aria-hidden="true">${ids.map(cell).join('')}</span></button>`;
 }
-function startCards() {
+function startCards(kind) {
   const m = cardState(), s = schedule('c'), today = dayOf(Date.now());
   const rank = (i) => (s.has(i) && s.get(i).due <= today ? 0 : !m.has(i) ? 1 : !m.get(i).ok ? 2 : 3); // 期日 → 初めて → まだ → 覚えた(古い順)
-  const ids = Object.keys(D.colors).map((i) => [i, Math.random()]).sort((a, b) => rank(a[0]) - rank(b[0]) || (m.get(a[0])?.t || 0) - (m.get(b[0])?.t || 0) || a[1] - b[1]);
-  deck = { ids: ids.slice(0, ROUND).map(([i]) => i), at: 0, open: false, ok: [] };
+  const ids = DECKS[kind].ids().map((i) => [i, Math.random()]).sort((a, b) => rank(a[0]) - rank(b[0]) || (m.get(a[0])?.t || 0) - (m.get(b[0])?.t || 0) || a[1] - b[1]);
+  deck = { kind, ids: ids.slice(0, ROUND).map(([i]) => i), at: 0, open: false, ok: [] };
   showCard();
 }
+function colorFace(id) {
+  const c = D.colors[id];
+  return `<h1 tabindex="-1">${esc(c[0])}</h1><p>${esc(c[1])}</p>${tube(c, !deck.open)}
+    <p class="answer" role="status">${deck.open ? `<b>${c[3]}</b>の${c[2]}` : `${c[2]}は何色？`}</p>`;
+}
+function shapeFace(id) {
+  const s = D.structures[id];
+  return `<h1 tabindex="-1">${esc(s.name)}</h1><p>${s.formula}</p>
+    <div class="paper" role="status">${deck.open ? s.svg : '<span>構造式は？<br>官能基は？</span>'}</div>
+    ${deck.open ? `<p>${tagOf(s)}</p><p>${esc(s.cls)}</p><ul>${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
+}
 function showCard() {
-  const { ids, at } = deck, c = D.colors[ids[at]];
-  if (!c) {
+  const { kind, ids, at } = deck, K = DECKS[kind];
+  if (at >= ids.length) {
     const n = deck.ok.filter(Boolean).length;
     return paint(`<h1 tabindex="-1">${ids.length}枚おわり</h1><p class="big">${n}<small> / ${ids.length}枚 覚えていた</small></p>
-      <div class="chips wall">${ids.map((i) => `<span>${tube(D.colors[i])}<span>${esc(D.colors[i][0])}<b>${D.colors[i][3]}</b></span></span>`).join('')}</div>
-      <div class="foot"><button class="primary" id="cards">もう${ROUND}枚</button><button id="home">ホームへ</button></div>`);
+      ${kind === 'color' ? `<div class="chips wall">${ids.map((i) => `<span>${tube(D.colors[i])}<span>${esc(D.colors[i][0])}<b>${D.colors[i][3]}</b></span></span>`).join('')}</div>` : `<div class="shapes wall">${ids.map((i) => shape(i)).join('')}</div>`}
+      <div class="foot"><button class="primary" data-deck="${kind}">もう${ROUND}枚</button><div class="two">${kind === 'shape' ? '<button id="compare">並べて比べる</button>' : ''}<button id="home"${kind === 'shape' ? '' : ' class="wide"'}>ホームへ</button></div></div>`);
   }
-  paint(`<div class="bar"><button id="home">ホームへ</button><span>色カード</span></div>
+  paint(`<div class="bar"><button id="home">ホームへ</button><span>${K.title}</span></div>
     <p class="dots" role="img" aria-label="${ids.length}枚中${at + 1}枚目">${ids.map((_, i) => `<i class="${i < at ? 'on' : i === at ? 'now' : ''}"></i>`).join('')}</p>
-    <div class="flash"><h1 tabindex="-1">${esc(c[0])}</h1><p>${esc(c[1])}</p>${tube(c, !deck.open)}
-      <p class="answer" role="status">${deck.open ? `<b>${c[3]}</b>の${c[2]}` : `${c[2]}は何色？`}</p></div>
-    <div class="foot">${deck.open ? '<div class="two"><button class="red" data-card-ok="0">まだ</button><button class="primary" data-card-ok="1">覚えていた</button></div>' : '<button class="primary" id="flip">色を見る</button>'}</div>`);
+    <div class="flash">${kind === 'color' ? colorFace(ids[at]) : shapeFace(ids[at])}</div>
+    <div class="foot">${deck.open ? '<div class="two"><button class="red" data-card-ok="0">まだ</button><button class="primary" data-card-ok="1">覚えていた</button></div>' : `<button class="primary" id="flip">${K.flip}</button>`}</div>`);
+}
+function showCompare() { // 似た物質を並べて、違いを見る
+  const step = (label, ids, end) => `<div class="step"><h3>${label}</h3>${ids.map((i) => shape(i, false)).join('<p class="arrow">↓ 酸化</p>')}<p class="arrow">${end}</p></div>`;
+  const vinyl = [['H', 'エチレン', 'ポリエチレン'], ['CH₃', 'プロペン', 'ポリプロピレン'], ['Cl', '塩化ビニル', 'ポリ塩化ビニル'], ['CN', 'アクリロニトリル', 'ポリアクリロニトリル'], ['OCOCH₃', '酢酸ビニル', 'ポリ酢酸ビニル'], ['C₆H₅', 'スチレン', 'ポリスチレン']];
+  const test = [['s18', '○', '×'], ['s20', '○', '○'], ['s21', '×', '○'], ['s37', '○', '×'], ['s19', '×', '○'], ['s35', '×', '×']];
+  paint(`<div class="bar"><button id="home">ホームへ</button><span>構造式</span></div><h1 tabindex="-1">並べて比べる</h1>
+    <h2>アルコールの酸化</h2><p>OHの付いたCに、Cが何個付いているかを見る。</p>
+    ${step('第一級：Cが1個', ['s11', 's33', 's12'], 'カルボン酸まで進む')}${step('第二級：Cが2個', ['s13', 's14'], 'ケトンで止まる')}${step('第三級：Cが3個', ['s30'], '酸化されにくい')}
+    <h2>エステル</h2><p>酢酸に由来する左側は同じ。酢酸ビニルにはC=Cがあり、付加重合する。</p><div class="shapes">${shape('s15')}${shape('s06')}</div>
+    <h2>ビニル化合物 CH₂=CH–X</h2><p>Xだけが違う。どれもC=Cが開いて付加重合する。</p>
+    <table><tr><th>X</th><th>単量体</th><th>重合体</th></tr>${vinyl.map((v) => `<tr>${v.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>
+    <h2>環に付いた基と試薬</h2><p>塩化鉄(Ⅲ)はフェノール性OH、NaHCO₃はCOOHを見分ける。</p>
+    <table class="tests"><tr><th>物質</th><th>FeCl₃で<br>呈色</th><th>NaHCO₃で<br>CO₂</th></tr>${test.map(([i, a, b]) => `<tr><td>${shape(i, false)}</td><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
+    <p>酸の強さは、安息香酸 ＞ 炭酸 ＞ フェノール。</p><div class="foot"><button class="primary" data-deck="shape">構造式カードを${ROUND}枚</button></div>`);
 }
 function nextReview(c) { // 答えた後に、次にいつ出るかを知らせる
   if (c.k !== 'q') return '';
@@ -207,7 +246,7 @@ function showQuestion() {
     const cls = n === q.a ? 'ans' : n === c.p ? 'miss' : '';
     const tag = n === q.a ? '正解' : n === c.p ? 'あなたの答え' : '';
     return `<li class="opt ${cls}"><span class="num">${MARK[i]}</span><div>${tag ? `<em>${tag}</em>` : ''}<p>${esc(text)}</p>
-      <p class="why"><b>${truth ? '正しい' : '誤り'}</b>　${esc(why)}</p>${colorChips(id, shown)}</div></li>`;
+      <p class="why"><b>${truth ? '正しい' : '誤り'}</b>　${esc(why)}</p>${colorChips(id, shown)}${shapeChips(id, shown)}</div></li>`;
   }).join('');
   const topic = D.topics[c.k === 'q' ? q.t : D.options[q.o[q.a - 1]][3]];
   const n = roundOf(c.start).length, at = n - (c.k === 'v' || done ? 1 : 0);
@@ -279,6 +318,7 @@ main.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.go) return go(b.dataset.go);
+  if (b.dataset.deck) return startCards(b.dataset.deck);
   if (b.dataset.cardOk) {
     const ok = b.dataset.cardOk === '1';
     S.attempts.push({ t: Date.now(), k: 'c', id: deck.ids[deck.at], p: ok ? 1 : 2, ok });
@@ -301,7 +341,7 @@ main.addEventListener('click', (e) => {
     return;
   }
   ({
-    home: showHome, cards: startCards, flip: () => { deck.open = true; showCard(); }, notes: () => { sheet = true; open.clear(); showNotes(); },
+    home: showHome, compare: showCompare, flip: () => { deck.open = true; showCard(); }, notes: () => { sheet = true; open.clear(); showNotes(); },
     sheet: () => { sheet = !sheet; open.clear(); showNotes(); }, resume: showQuestion, answer, retry,
     next: () => go(S.current.mode, S.current.start),
     export: exportFile,

@@ -35,6 +35,14 @@ for line in pathlib.Path(__file__).with_name("colors.tsv").read_text(encoding="u
         assert o in options, (cid, o)
         chips.setdefault(o, []).append(cid)
 
+# 構造式（図は tools/structures.json、どの記述に出すかは tools/structure_links.tsv）
+structures = json.loads(pathlib.Path(__file__).with_name("structures.json").read_text(encoding="utf-8"))
+shapes = {}
+for line in pathlib.Path(__file__).with_name("structure_links.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+    o, ids = line.split("\t")
+    shapes[int(o)] = ids.split()
+    assert int(o) in options and all(i in structures for i in shapes[int(o)]), line
+
 # 整合性の確認：1つでも合わなければ書き出さない
 for q in questions:
     assert len(q["o"]) == 4 and set(q["r"]) == {1, 2, 3, 4} - {q["a"]}, q["id"]
@@ -45,6 +53,6 @@ for i, (_, t, p, ks) in topics.items():
     assert all(k in p for k in ks), f"{i} 赤シートの語句が要点の文にない: {ks}"
 assert all(len(v["o"]) == 4 for v in variants.values())
 
-out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips),
+out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes),
                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")
