@@ -25,6 +25,16 @@ questions = [dict(id=i, no=n, t=t, s=s, o=links[i], a=answers[i], r=routes[i])
 variants = {v: dict(s=s, o=[o for o, _ in vopts[v]], a=[a for _, a in vopts[v]].index(1) + 1)
             for v, s in db.execute("select variant_id,stem from variants")}
 
+# 色の見本（tools/colors.tsv）。idは覚えた記録と結びつくので変えない
+colors, chips = {}, {}
+for line in pathlib.Path(__file__).with_name("colors.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+    cid, name, how, state, color, code, ids = line.split("\t")
+    assert state in ("沈殿", "水溶液", "気体") and cid not in colors, cid
+    colors[cid] = [name, how, state, color, code]
+    for o in map(int, ids.split()):
+        assert o in options, (cid, o)
+        chips.setdefault(o, []).append(cid)
+
 # 整合性の確認：1つでも合わなければ書き出さない
 for q in questions:
     assert len(q["o"]) == 4 and set(q["r"]) == {1, 2, 3, 4} - {q["a"]}, q["id"]
@@ -35,6 +45,6 @@ for i, (_, t, p, ks) in topics.items():
     assert all(k in p for k in ks), f"{i} 赤シートの語句が要点の文にない: {ks}"
 assert all(len(v["o"]) == 4 for v in variants.values())
 
-out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants),
+out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips),
                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")

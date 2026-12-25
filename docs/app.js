@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const MARK = ['①', '②', '③', '④'];
 const AREAS = ['理論', '無機', '有機', '高分子'];
 const ROUND = 5; // ながら勉強用に、1回を5問で区切る
-let D, S, byId, picked = null, saveError = false, sheet = true, open = new Set();
+let D, S, byId, picked = null, saveError = false, sheet = true, open = new Set(), deck = null;
 
 /* ---------- 記録 ---------- */
 async function commit(replace = false) {
@@ -23,6 +23,23 @@ function latest() { // 元問題ごとの最新の結果
   for (const a of S.attempts) if (a.k === 'q') m.set(a.id, a);
   return m;
 }
+/* 忘れたころの復習：間違えた翌日 → 3日後 → 7日後。期日に正解するたびに1段進み、3回で卒業 */
+const STEP = [1, 3, 7];
+const dayOf = (t) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);
+function schedule(kind = 'q') {
+  const m = new Map();
+  for (const a of S.attempts) {
+    if (a.k !== kind) continue;
+    const d = dayOf(a.t), s = m.get(a.id);
+    if (!a.ok) m.set(a.id, { stage: 0, due: d + STEP[0] });
+    else if (s && d >= s.due) { // 期日より前の正解では進めない
+      if (s.stage + 1 >= STEP.length) m.delete(a.id);
+      else m.set(a.id, { stage: s.stage + 1, due: d + STEP[s.stage + 1] });
+    }
+  }
+  return m;
+}
+const dueList = () => [...schedule()].filter(([id, s]) => byId.has(id) && s.due <= dayOf(Date.now())).sort((a, b) => a[1].due - b[1].due).map(([id]) => byId.get(id));
 const areaOf = (q) => D.topics[q.t][0];
 const get = (c) => (c.k === 'q' ? byId.get(c.id) : D.variants[c.id]);
 
@@ -33,6 +50,7 @@ function nextIn(mode, start) {
     return D.questions.filter((q) => last.has(q.id) && !last.get(q.id).ok && last.get(q.id).t < start)
       .sort((a, b) => last.get(a.id).t - last.get(b.id).t)[0];
   }
+  if (mode === 'due') return dueList()[0];
   return D.questions.find((q) => !last.has(q.id) && (mode === 'all' || areaOf(q) === mode));
 }
 const roundOf = (start) => S.attempts.filter((a) => a.k === 'q' && a.t > start);
@@ -53,6 +71,9 @@ function showHome() {
   const done = [...last.keys()].filter((id) => byId.has(id)).length;
   const wrong = [...last.values()].filter((a) => !a.ok && byId.has(a.id)).length;
   const c = S.current && get(S.current) ? S.current : null;
+  const due = dueList().length;
+  const dueBtn = (cls) => `<button class="${cls}" data-go="due">今日の復習<small>${due}問</small></button>`;
+  const fresh = (cls) => `<button class="${cls}" data-go="all">${due ? '新しい' : ''}${ROUND}問${due ? '' : 'だけ解く'}</button>`;
   const rows = AREAS.map((name) => {
     const qs = D.questions.filter((q) => areaOf(q) === name);
     const n = qs.filter((q) => last.has(q.id)).length;
@@ -64,12 +85,13 @@ function showHome() {
       <p class="legend"><span><i class="ok"></i>正解 ${done - wrong}</span><span><i class="ng"></i>要復習 ${wrong}</span></p></div>
     ${installNote()}
     <div class="plate">${rows}</div>
+    ${colorRow()}
     <details class="record"><summary>学習の記録</summary>
-      <p>${S.attempts.length ? `これまでの解答 ${S.attempts.length}回。最後の保存は${new Date(S.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}。` : 'まだ記録はありません。'}答えるたびに、この端末へ自動で保存します。</p>
+      <p>${S.attempts.length ? `これまでの解答 ${S.attempts.filter((a) => a.k !== 'c').length}回。最後の保存は${new Date(S.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}。` : 'まだ記録はありません。'}答えるたびに、この端末へ自動で保存します。</p>
       <div class="tools"><button id="export">記録を書き出す</button><button id="import">記録を読み込む</button><button id="reset">記録を消す</button></div></details>
     <p id="msg" role="status"></p>
-    <div class="foot">${c ? `<button class="primary" id="resume">続きから<small>${Math.min(ROUND, roundOf(c.start).length)} / ${ROUND}問</small></button>` : `<button class="primary" data-go="all">${ROUND}問だけ解く</button>`}
-      <button class="red" id="notes">直しノート<small>${wrong}問</small></button></div>`);
+    <div class="foot">${c ? `<button class="primary" id="resume">続きから<small>${Math.min(ROUND, roundOf(c.start).length)} / ${ROUND}問</small></button>` : due ? dueBtn('primary') : fresh('primary')}
+      <div class="two">${c ? (due ? dueBtn('') : '') : (due ? fresh('') : '')}<button class="red${due ? '' : ' wide'}" id="notes">直しノート<small>${wrong}問</small></button></div></div>`);
 }
 
 /* 直しノート：要復習の問題で選んだ記述を、学習項目ごとにまとめる */
@@ -108,12 +130,63 @@ function showNotes() {
     <div class="foot two">${n ? `<button class="red" id="sheet" aria-pressed="${sheet}">${sheet ? '赤シートを外す' : '赤シートで隠す'}</button><button class="primary" data-go="review">解き直す</button>` : `<button class="primary wide" data-go="all">${ROUND}問だけ解く</button>`}</div>`);
   document.body.classList.add('ruled');
 }
+/* 色の見本と色カード */
+function tube([, , state, , code], hidden) { // 沈殿は底に、水溶液は全体に、気体はびん全体に色を付ける
+  const c = hidden ? 'none' : code, id = state === '気体' ? 'M9 3h22v8l5 6v34a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V17l5-6z' : 'M10 3v38a10 10 0 0 0 20 0V3';
+  const fill = state === '気体' ? `<path d="${id}" fill="${c}"/>`
+    : state === '水溶液' ? `<path d="M10 16v25a10 10 0 0 0 20 0V16z" fill="${c === 'none' ? '#eef4f7' : c}"/>`
+    : `<path d="M10 16v25a10 10 0 0 0 20 0V16z" fill="#bfd5e0"/>${hidden ? '' : `<path d="M10 36q5-4 10-1t10-1v7a10 10 0 0 1-20 0z" fill="${c}" stroke="#7d8f96" stroke-width=".8"/>`}`;
+  return `<svg class="tube" viewBox="0 0 40 58" aria-hidden="true">${fill}<path d="${id}" fill="none" stroke="#52666b" stroke-width="1.8"/>${hidden ? '<text x="20" y="38" text-anchor="middle" font-size="19" font-weight="700" fill="#52666b">?</text>' : ''}</svg>`;
+}
+function colorChips(option, shown) {
+  const ids = (D.chips[option] || []).filter((i) => !shown.has(i));
+  ids.forEach((i) => shown.add(i));
+  return ids.length ? `<div class="chips">${ids.map((i) => `<span>${tube(D.colors[i])}<span>${esc(D.colors[i][0])}<b>${D.colors[i][3]}</b><small>${D.colors[i][2]}</small></span></span>`).join('')}</div>` : '';
+}
+function cardState() { // 色カードごとの最新の結果
+  const m = new Map();
+  for (const a of S.attempts) if (a.k === 'c' && D.colors[a.id]) m.set(a.id, a);
+  return m;
+}
+function colorRow() {
+  const m = cardState(), ids = Object.keys(D.colors), n = ids.filter((i) => m.get(i)?.ok).length;
+  return `<button class="colors" id="cards" aria-label="色カード。${ids.length}枚中${n}枚を覚えた"><span class="area-head"><b>色カード</b><span>${n} / ${ids.length}</span></span>
+    <span class="dotsrow" aria-hidden="true">${ids.map((i) => (m.get(i)?.ok ? `<i style="background:${D.colors[i][4] === 'none' ? '#eef4f7' : D.colors[i][4]}"></i>` : '<i class="yet"></i>')).join('')}</span></button>`;
+}
+function startCards() {
+  const m = cardState(), s = schedule('c'), today = dayOf(Date.now());
+  const rank = (i) => (s.has(i) && s.get(i).due <= today ? 0 : !m.has(i) ? 1 : !m.get(i).ok ? 2 : 3); // 期日 → 初めて → まだ → 覚えた(古い順)
+  const ids = Object.keys(D.colors).map((i) => [i, Math.random()]).sort((a, b) => rank(a[0]) - rank(b[0]) || (m.get(a[0])?.t || 0) - (m.get(b[0])?.t || 0) || a[1] - b[1]);
+  deck = { ids: ids.slice(0, ROUND).map(([i]) => i), at: 0, open: false, ok: [] };
+  showCard();
+}
+function showCard() {
+  const { ids, at } = deck, c = D.colors[ids[at]];
+  if (!c) {
+    const n = deck.ok.filter(Boolean).length;
+    return paint(`<h1 tabindex="-1">${ids.length}枚おわり</h1><p class="big">${n}<small> / ${ids.length}枚 覚えていた</small></p>
+      <div class="chips wall">${ids.map((i) => `<span>${tube(D.colors[i])}<span>${esc(D.colors[i][0])}<b>${D.colors[i][3]}</b></span></span>`).join('')}</div>
+      <div class="foot"><button class="primary" id="cards">もう${ROUND}枚</button><button id="home">ホームへ</button></div>`);
+  }
+  paint(`<div class="bar"><button id="home">ホームへ</button><span>色カード</span></div>
+    <p class="dots" role="img" aria-label="${ids.length}枚中${at + 1}枚目">${ids.map((_, i) => `<i class="${i < at ? 'on' : i === at ? 'now' : ''}"></i>`).join('')}</p>
+    <div class="flash"><h1 tabindex="-1">${esc(c[0])}</h1><p>${esc(c[1])}</p>${tube(c, !deck.open)}
+      <p class="answer" role="status">${deck.open ? `<b>${c[3]}</b>の${c[2]}` : `${c[2]}は何色？`}</p></div>
+    <div class="foot">${deck.open ? '<div class="two"><button class="red" data-card-ok="0">まだ</button><button class="primary" data-card-ok="1">覚えていた</button></div>' : '<button class="primary" id="flip">色を見る</button>'}</div>`);
+}
+function nextReview(c) { // 答えた後に、次にいつ出るかを知らせる
+  if (c.k !== 'q') return '';
+  const s = schedule().get(c.id), n = s ? s.due - dayOf(Date.now()) : 0;
+  if (!s) return c.mode === 'due' ? '<p class="when">3回とも思い出せました。この問題の復習は終わりです。</p>' : '';
+  return `<p class="when">次の復習は${n <= 0 ? '今日' : n === 1 ? '明日' : `${n}日後`}です。</p>`;
+}
 function showRound(mode, start) {
   const r = roundOf(start), ok = r.filter((a) => a.ok).length;
+  const over = mode === 'due' && !dueList().length;
   paint(`<h1 tabindex="-1">${r.length}問おわり</h1><p class="big">${ok}<small> / ${r.length}問 正解</small></p>
     <ul class="round">${r.map((a) => `<li><i class="${a.ok ? 'ok' : 'ng'}"></i><span>${esc(D.topics[byId.get(a.id).t][1])}</span></li>`).join('')}</ul>
-    <p>${ok < r.length ? '間違えた問題は直しノートに入りました。' : ''}ここで閉じても記録は残ります。</p>
-    <div class="foot"><button class="primary" data-go="${mode}">もう${ROUND}問</button><div class="two"><button id="notes">直しノート</button><button id="home">ホームへ</button></div></div>`);
+    <p>${over ? '今日の復習はこれで終わりです。' : ''}${ok < r.length ? '間違えた問題は直しノートに入り、明日の「今日の復習」にも出ます。' : ''}ここで閉じても記録は残ります。</p>
+    <div class="foot"><button class="primary" data-go="${over ? 'all' : mode}">${over ? `新しい${ROUND}問を解く` : mode === 'due' ? '復習を続ける' : `もう${ROUND}問`}</button><div class="two"><button id="notes">直しノート</button><button id="home">ホームへ</button></div></div>`);
 }
 function installNote() {
   const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -126,6 +199,7 @@ function showQuestion() {
   const rank = (n) => (n === c.p ? 0 : n === q.a ? 1 : 2); // 答えた後は、自分の答えと正解を先に見せる
   const order = q.o.map((_, i) => i);
   if (done) order.sort((a, b) => rank(a + 1) - rank(b + 1) || a - b);
+  const shown = new Set(); // 同じ色見本は1問に1回だけ
   const opts = order.map((i) => {
     const id = q.o[i];
     const [text, truth, why] = D.options[id], n = i + 1;
@@ -133,7 +207,7 @@ function showQuestion() {
     const cls = n === q.a ? 'ans' : n === c.p ? 'miss' : '';
     const tag = n === q.a ? '正解' : n === c.p ? 'あなたの答え' : '';
     return `<li class="opt ${cls}"><span class="num">${MARK[i]}</span><div>${tag ? `<em>${tag}</em>` : ''}<p>${esc(text)}</p>
-      <p class="why"><b>${truth ? '正しい' : '誤り'}</b>　${esc(why)}</p></div></li>`;
+      <p class="why"><b>${truth ? '正しい' : '誤り'}</b>　${esc(why)}</p>${colorChips(id, shown)}</div></li>`;
   }).join('');
   const topic = D.topics[c.k === 'q' ? q.t : D.options[q.o[q.a - 1]][3]];
   const n = roundOf(c.start).length, at = n - (c.k === 'v' || done ? 1 : 0);
@@ -142,10 +216,10 @@ function showQuestion() {
   if (done) foot = c.k === 'q' && !right
     ? '<div class="two"><button id="next">次の問題へ</button><button class="primary" id="retry">類題を解く</button></div>'
     : '<button class="primary" id="next">次の問題へ</button>';
-  paint(`<div class="bar"><button id="home">ホームへ</button><span>${c.k === 'q' ? `No.${q.no}` : `No.${byId.get(c.from)?.no ?? ''} の類題`}　${c.mode === 'review' ? '解き直し' : topic[0]}</span></div>
+  paint(`<div class="bar"><button id="home">ホームへ</button><span>${c.k === 'q' ? `No.${q.no}` : `No.${byId.get(c.from)?.no ?? ''} の類題`}　${c.mode === 'review' ? '解き直し' : c.mode === 'due' ? '今日の復習' : topic[0]}</span></div>
     ${dots}
     <h1 class="stem" tabindex="-1">${esc(q.s).replace(/(正しいもの|誤っているもの)/, '<strong>$1</strong>')}</h1>
-    ${done ? `<p class="result ${right ? 'ok' : 'ng'}" role="status">${right ? '正解' : '不正解'}</p>` : ''}
+    ${done ? `<p class="result ${right ? 'ok' : 'ng'}" role="status">${right ? '正解' : '不正解'}</p>${nextReview(c)}` : ''}
     <ol class="opts">${opts}</ol>
     ${done ? `<section class="point"><h2>${esc(topic[1])}</h2><p>${esc(topic[2])}</p></section>` : ''}
     <div class="foot">${foot}</div>`);
@@ -205,6 +279,13 @@ main.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.go) return go(b.dataset.go);
+  if (b.dataset.cardOk) {
+    const ok = b.dataset.cardOk === '1';
+    S.attempts.push({ t: Date.now(), k: 'c', id: deck.ids[deck.at], p: ok ? 1 : 2, ok });
+    deck.ok.push(ok); deck.at += 1; deck.open = false;
+    commit();
+    return showCard();
+  }
   if (b.dataset.card) {
     const id = b.dataset.card, y = window.scrollY;
     if (!sheet) return;
@@ -220,7 +301,7 @@ main.addEventListener('click', (e) => {
     return;
   }
   ({
-    home: showHome, notes: () => { sheet = true; open.clear(); showNotes(); },
+    home: showHome, cards: startCards, flip: () => { deck.open = true; showCard(); }, notes: () => { sheet = true; open.clear(); showNotes(); },
     sheet: () => { sheet = !sheet; open.clear(); showNotes(); }, resume: showQuestion, answer, retry,
     next: () => go(S.current.mode, S.current.start),
     export: exportFile,

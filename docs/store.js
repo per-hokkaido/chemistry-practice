@@ -9,7 +9,7 @@ const keyOf = (a) => `${a.t}|${a.k}|${a.id}`;
 
 export function check(s) {
   const ok = s && s.v === 1 && Array.isArray(s.attempts) &&
-    s.attempts.every((a) => a && Number.isFinite(a.t) && (a.k === 'q' || a.k === 'v') &&
+    s.attempts.every((a) => a && Number.isFinite(a.t) && ['q', 'v', 'c'].includes(a.k) &&
       typeof a.id === 'string' && [1, 2, 3, 4].includes(a.p) && typeof a.ok === 'boolean');
   if (!ok) throw new Error('記録の形式が正しくありません');
   return s;
