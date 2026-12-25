@@ -79,7 +79,7 @@ em.mr,em.mt{font-style:normal;font-weight:700;font-size:.78rem;line-height:1.5;b
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:var(--card);margin:8px 0 14px}th,td{border:1px solid var(--line);padding:8px;text-align:left}.tests th:not(:first-child),.tests td:not(:first-child){text-align:center;width:84px}.tests td:not(:first-child){font-size:1.4rem}.tests th{font-size:.82rem}.tests svg{zoom:.8}
 .opt .shapes em.mr{color:var(--red)}.opt .shapes em.mt{color:var(--ok)}
 .decks .colors{display:flex;flex-direction:column;justify-content:flex-start}.decks .area-head{flex-wrap:wrap;gap:0 6px}.decks .area-head>*{white-space:nowrap}
-/* 要点の図 */
+/* 要点の図（tools/figures*.py の CSS と同じもの） */
 .fig{max-width:440px;margin:14px auto 4px}.fig>p{font-size:.92rem;color:var(--sub)}.fig small{display:inline}
 .pic{display:block;width:100%;height:auto;font-family:inherit}.pic text{fill:var(--ink)}.pic .r{fill:var(--red)}.pic .t{fill:var(--ok)}.pic .s{fill:var(--sub)}.pic .on{fill:#fff}
 .pic [class^=l]{fill:none;stroke-linecap:round;stroke-linejoin:round}.lk{stroke:var(--ink)}.lr{stroke:var(--red)}.lt{stroke:var(--ok)}.ln{stroke:var(--line)}
@@ -88,5 +88,6 @@ table{border-collapse:collapse;width:100%;font-size:.95rem;background:var(--card
 .bn{fill:none;stroke:var(--line);stroke-width:1.4}.bx{fill:var(--card);stroke:var(--ink);stroke-width:1.6}.bg{fill:#c77b4a}.be{fill:#9c5a35}
 .fig table{table-layout:auto;margin:0 0 8px}.fig small{color:var(--sub)}.fig td b.r,.calc b.r{color:var(--red)}.fig td b.t{color:var(--ok)}.fig .pic+table{margin-top:10px}.nw{white-space:nowrap}.fig .eq{text-align:center;font-size:.92rem;white-space:nowrap}.calc{text-align:center}.lv{stroke:#fff}.fv{fill:#fff}.bi{fill:#7b6a60}.bz{fill:#5f8fa8}.bg2{fill:#a08a3c}.bp{fill:#6d7580}.bc{fill:var(--bg)}.bf{fill:#0b7285}.fw2{fill:#bfd5e0}.bn2{fill:none;stroke:var(--line)}.bpr2{fill:var(--red);fill-opacity:.08;stroke:var(--red);stroke-dasharray:2 2}
 .mx td:not(:first-child),.mx th:not(:first-child){text-align:center}.mx td b.t,.mx td b.r{font-size:1.25rem;line-height:1.3}
-
+.fig .eqs{font-size:.84rem;text-align:center;color:var(--ink);margin:8px -6px}.eqs b.r{color:var(--red)}.eqs b.t{color:var(--ok)}.fig .exc td b.r{font-size:1.1rem}.qr{fill:#c92a4b}.qt{fill:#0b7285}.qg{fill:#5c6b70}.qy{fill:#8a5fae}.qd{fill:#c92a4b}.qn{fill:none;stroke:var(--line);stroke-width:1.6}.k1{stroke:var(--ink);stroke-width:1.8}
+.sw{display:flex;align-items:center;gap:3px}.sw i{font-style:normal;font-size:.8rem}.sw i[style]{width:22px;height:16px;border-radius:4px;border:1px solid #7d8f96}
 .point{border-bottom:1px solid var(--line);padding-bottom:14px}.point+h2{margin:0 0 10px;font-size:.95rem;color:var(--sub)}
