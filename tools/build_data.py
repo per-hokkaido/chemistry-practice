@@ -44,8 +44,8 @@ for line in pathlib.Path(__file__).with_name("structure_links.tsv").read_text(en
     assert int(o) in options and all(i in structures for i in shapes[int(o)]), line
 
 # 要点ごとの図（tools/figures.py の FIG。確認が済んだものを READY に足す）
-import figures, figures_inorg  # 次に確認する図は figures_poly
-READY = [figures, figures_inorg]
+import figures, figures_inorg, figures_poly
+READY = [figures, figures_inorg, figures_poly]
 figs = {k: v for m in READY for k, v in m.FIG.items()}
 assert all(k in topics for k in figs), set(figs) - set(topics)
 
