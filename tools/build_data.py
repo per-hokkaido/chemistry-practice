@@ -1,0 +1,40 @@
+"""問題データベース(sqlite)から、アプリが読む docs/data.json を作る。
+使い方: python3 tools/build_data.py chemistry_adaptive.sqlite
+問題ID・類題番号は学習記録と結びつくので、公開後は付け直さないこと。"""
+import json, pathlib, sqlite3, sys
+
+src = pathlib.Path(sys.argv[1]).resolve()
+out = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data.json"
+db = sqlite3.connect(f"{src.as_uri()}?mode=ro", uri=True)
+
+# 赤シートで隠す語句（項目ID <タブ> 語句/語句…）
+keys = dict(l.split("\t") for l in (pathlib.Path(__file__).with_name("sheet_keys.tsv")).read_text(encoding="utf-8").splitlines() if l)
+topics = {i: [a, t, p, keys[i].split("/")] for i, a, t, p in db.execute("select id,area,title,principle from topics")}
+options = {i: [s, t, f, k] for i, s, t, f, k in db.execute(
+    "select option_id,statement,is_true,feedback,topic_id from option_bank")}
+links, routes, vopts = {}, {}, {}
+for q, p, o in db.execute("select question_id,position,option_id from option_links order by 1,2"):
+    links.setdefault(q, []).append(o)
+for q, p, v, h in db.execute("select question_id,wrong_position,variant_id,hint from retry_routes"):
+    routes.setdefault(q, {})[p] = [v, h]
+for v, o, a in db.execute("select variant_id,option_id,is_answer from variant_options order by variant_id,position"):
+    vopts.setdefault(v, []).append((o, a))
+answers = dict(db.execute("select question_id,position from choices where is_answer=1"))
+questions = [dict(id=i, no=n, t=t, s=s, o=links[i], a=answers[i], r=routes[i])
+             for i, n, t, s in db.execute("select id,no,topic_id,stem from questions order by no")]
+variants = {v: dict(s=s, o=[o for o, _ in vopts[v]], a=[a for _, a in vopts[v]].index(1) + 1)
+            for v, s in db.execute("select variant_id,stem from variants")}
+
+# 整合性の確認：1つでも合わなければ書き出さない
+for q in questions:
+    assert len(q["o"]) == 4 and set(q["r"]) == {1, 2, 3, 4} - {q["a"]}, q["id"]
+    assert all(v in variants for v, _ in q["r"].values()), q["id"]
+    rows = db.execute("select statement,is_true,feedback from choices where question_id=? order by position", (q["id"],))
+    assert [tuple(options[o][:3]) for o in q["o"]] == list(rows), q["id"]
+for i, (_, t, p, ks) in topics.items():
+    assert all(k in p for k in ks), f"{i} 赤シートの語句が要点の文にない: {ks}"
+assert all(len(v["o"]) == 4 for v in variants.values())
+
+out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants),
+                          ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+print(f"元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")

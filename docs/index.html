@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>化学 正誤ドリル</title>
+<meta name="theme-color" content="#e9f0f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101b1e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="正誤ドリル">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="save-error" role="alert" hidden>記録を保存できていません。端末の空き容量を確認してください。<button id="save-retry">もう一度保存</button></div>
+<main><p>読み込んでいます…</p></main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
