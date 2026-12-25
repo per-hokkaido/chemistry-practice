@@ -2,3 +2,4 @@ node_modules/
 *.sqlite
 *.xlsx
 .DS_Store
+__pycache__/

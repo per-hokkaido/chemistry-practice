@@ -43,6 +43,12 @@ for line in pathlib.Path(__file__).with_name("structure_links.tsv").read_text(en
     shapes[int(o)] = ids.split()
     assert int(o) in options and all(i in structures for i in shapes[int(o)]), line
 
+# 要点ごとの図（tools/figures.py の FIG。無機は確認が済んだら READY に足す）
+import figures
+READY = [figures]
+figs = {k: v for m in READY for k, v in m.FIG.items()}
+assert all(k in topics for k in figs), set(figs) - set(topics)
+
 # 整合性の確認：1つでも合わなければ書き出さない
 for q in questions:
     assert len(q["o"]) == 4 and set(q["r"]) == {1, 2, 3, 4} - {q["a"]}, q["id"]
@@ -53,6 +59,6 @@ for i, (_, t, p, ks) in topics.items():
     assert all(k in p for k in ks), f"{i} 赤シートの語句が要点の文にない: {ks}"
 assert all(len(v["o"]) == 4 for v in variants.values())
 
-out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes),
+out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes, figs=figs),
                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")

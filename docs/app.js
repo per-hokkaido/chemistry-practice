@@ -152,6 +152,8 @@ function shapeChips(option, shown) {
 const tagOf = (s) => s.group.split('・').map((g) => `<em class="${/C=C|炭素間/.test(g) ? 'mt' : 'mr'}">${esc(g)}</em>`).join('');
 const shape = (i, tag = true) => { const s = D.structures[i]; return `<figure>${s.svg}<figcaption>${esc(s.name)}${tag ? tagOf(s) : ''}</figcaption></figure>`; };
 
+const topicFig = (id) => { const f = D.figs?.[id]; return f ? `<div class="fig">${f[0]}<p>${esc(f[1])}</p></div>` : ''; }; // 要点の図
+
 /* カード（色・構造式）。記録はどちらも k:'c' で、id で区別する */
 const DECKS = {
   color: { title: '色カード', flip: '色を見る', ids: () => Object.keys(D.colors) },
@@ -247,8 +249,9 @@ function showQuestion() {
     const tag = n === q.a ? '正解' : n === c.p ? 'あなたの答え' : '';
     return `<li class="opt ${cls}"><span class="num">${MARK[i]}</span><div>${tag ? `<em>${tag}</em>` : ''}<p>${esc(text)}</p>
       <p class="why"><b>${truth ? '正しい' : '誤り'}</b>　${esc(why)}</p>${colorChips(id, shown)}${shapeChips(id, shown)}</div></li>`;
-  }).join('');
-  const topic = D.topics[c.k === 'q' ? q.t : D.options[q.o[q.a - 1]][3]];
+  });
+  const head = !done ? 4 : right ? 1 : 2; // 答えた後は、自分の答えと正解 → 要点の図 → ほかの記述 の順
+  const topicId = c.k === 'q' ? q.t : D.options[q.o[q.a - 1]][3], topic = D.topics[topicId];
   const n = roundOf(c.start).length, at = n - (c.k === 'v' || done ? 1 : 0);
   const dots = `<p class="dots" role="img" aria-label="${ROUND}問中${at + 1}問目">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'on' : i === at ? 'now' : ''}"></i>`).join('')}</p>`;
   let foot = `<button class="primary" id="answer" ${picked ? '' : 'disabled'}>答える</button>`;
@@ -259,8 +262,8 @@ function showQuestion() {
     ${dots}
     <h1 class="stem" tabindex="-1">${esc(q.s).replace(/(正しいもの|誤っているもの)/, '<strong>$1</strong>')}</h1>
     ${done ? `<p class="result ${right ? 'ok' : 'ng'}" role="status">${right ? '正解' : '不正解'}</p>${nextReview(c)}` : ''}
-    <ol class="opts">${opts}</ol>
-    ${done ? `<section class="point"><h2>${esc(topic[1])}</h2><p>${esc(topic[2])}</p></section>` : ''}
+    <ol class="opts">${opts.slice(0, head).join('')}</ol>
+    ${done ? `<section class="point"><h2>${esc(topic[1])}</h2><p>${esc(topic[2])}</p>${topicFig(topicId)}</section><h2>ほかの記述</h2><ol class="opts">${opts.slice(head).join('')}</ol>` : ''}
     <div class="foot">${foot}</div>`);
 }
 function answer() {
