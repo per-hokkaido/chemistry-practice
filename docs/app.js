@@ -84,6 +84,7 @@ function showHome() {
   paint(`<div class="top"><div><h1 class="name" tabindex="-1">化学 正誤ドリル</h1><p class="big">${done}<small> / ${D.questions.length}問</small></p></div>
       <p class="legend"><span><i class="ok"></i>正解 ${done - wrong}</span><span><i class="ng"></i>要復習 ${wrong}</span></p></div>
     ${installNote()}
+    ${weekStrip()}
     <div class="plate">${rows}</div>
     <div class="decks">${deckButton('color')}${deckButton('shape')}</div>
     <button class="compare" id="compare">構造式を並べて比べる</button>
@@ -94,6 +95,57 @@ function showHome() {
     <div class="foot">${c ? `<button class="primary" id="resume">続きから<small>${Math.min(ROUND, roundOf(c.start).length)} / ${ROUND}問</small></button>` : due ? dueBtn('primary') : fresh('primary')}
       <div class="two">${c ? (due ? dueBtn('') : '') : (due ? fresh('') : '')}<button class="red${due ? '' : ' wide'}" id="notes">直しノート<small>${wrong}問</small></button></div></div>`);
 }
+
+/* 学習カレンダー：解答の時刻から数えるだけなので、新しい記録は増やさない */
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const ymd = (d) => { const x = new Date(d * 864e5); return [x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate(), x.getUTCDay()]; }; // dayOf の日番号 → 年月日と曜日
+let cal = null;
+function daily() { // 日ごとの 解いた数・正解数・分野・カード
+  const m = new Map();
+  for (const a of S.attempts) {
+    const d = dayOf(a.t), x = m.get(d) || { n: 0, ok: 0, card: 0, area: {} };
+    m.set(d, x);
+    if (a.k === 'c') { x.card += 1; continue; }
+    x.n += 1; x.ok += a.ok ? 1 : 0;
+    const q = byId.get(a.k === 'q' ? a.id : a.from);
+    if (q) x.area[areaOf(q)] = (x.area[areaOf(q)] || 0) + 1;
+  }
+  return m;
+}
+function streak(m) { // 続けて学習した日数。今日がまだでも、昨日までの続きは切らない
+  let d = dayOf(Date.now()), n = 0;
+  if (!m.has(d)) d -= 1;
+  while (m.has(d)) { n += 1; d -= 1; }
+  return n;
+}
+const level = (x) => (!x ? '' : x.n >= 10 ? 'l2' : 'l1');
+function todayText(m) {
+  const x = m.get(dayOf(Date.now())), n = streak(m);
+  const now = !x ? '今日はこれから' : [x.n ? `${x.n}問` : '', x.card ? `カード${x.card}枚` : ''].filter(Boolean).join('・');
+  return `<b>${x ? `今日 ${now}` : now}</b><span>${n > 1 ? `${n}日続いています` : ''}</span>`;
+}
+function weekStrip() {
+  const m = daily(), t = dayOf(Date.now());
+  return `<button class="week" id="calendar" aria-label="学習カレンダーを開く"><span class="week-head">${todayText(m)}</span>
+    <span class="week-days">${Array.from({ length: 7 }, (_, i) => t - 6 + i).map((d) => `<span class="${d === t ? 'today' : ''}">${WEEK[ymd(d)[3]]}<i class="${level(m.get(d))}">${m.get(d)?.n || (m.has(d) ? '✓' : '')}</i></span>`).join('')}</span></button>`;
+}
+function showCalendar() {
+  const m = daily(), t = dayOf(Date.now()), { y, mo } = cal;
+  const first = Date.UTC(y, mo, 1) / 864e5, len = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+  const days = Array.from({ length: len }, (_, i) => first + i), did = days.filter((d) => m.has(d));
+  const oldest = m.size ? Math.min(...m.keys()) : t;
+  const cells = days.map((d) => { const x = m.get(d), k = ymd(d)[2]; return `<button data-day="${d}" class="${level(x)}${d === t ? ' today' : ''}" aria-pressed="${d === cal.day}" ${d > t ? 'disabled' : ''} aria-label="${mo + 1}月${k}日 ${x ? `${x.n}問${x.card ? ` カード${x.card}枚` : ''}` : '記録なし'}"><small>${k}</small><b>${x ? x.n || '✓' : ''}</b></button>`; }).join('');
+  const x = m.get(cal.day), [, a, b, w] = ymd(cal.day);
+  const sum = (k) => did.reduce((n, d) => n + m.get(d)[k], 0);
+  paint(`<div class="bar"><button id="home">ホームへ</button><span>${streak(m) > 1 ? `${streak(m)}日続いています` : ''}</span></div>
+    <div class="month"><button data-month="-1" aria-label="前の月" ${first <= oldest ? 'disabled' : ''}>‹</button><h1 tabindex="-1">${y}年${mo + 1}月</h1><button data-month="1" aria-label="次の月" ${first + len > t ? 'disabled' : ''}>›</button></div>
+    <p class="month-sum">学習した日 <b>${did.length}</b>日　解いた問題 <b>${sum('n')}</b>問</p>
+    <div class="cal"><span aria-hidden="true">${WEEK.map((v) => `<i>${v}</i>`).join('')}</span><div>${'<i></i>'.repeat(ymd(first)[3])}${cells}</div></div>
+    <p class="key"><i class="l1"></i>1〜9問　<i class="l2"></i>10問以上　✓ カードだけ</p>
+    <section class="day" role="status"><h2>${a + 1}月${b}日（${WEEK[w]}）</h2>${x ? `${x.n ? `<p><b>${x.n}</b>問（正解 ${x.ok}問）</p><p>${AREAS.filter((v) => x.area[v]).map((v) => `${v} ${x.area[v]}`).join('　')}</p>` : ''}${x.card ? `<p>カード ${x.card}枚</p>` : ''}` : '<p>この日の記録はありません。</p>'}</section>
+    <div class="foot"><button class="primary" data-go="${dueList().length ? 'due' : 'all'}">${dueList().length ? `今日の復習<small>${dueList().length}問</small>` : `${ROUND}問だけ解く`}</button></div>`);
+}
+const openCalendar = (day = dayOf(Date.now())) => { const [y, mo] = ymd(day); cal = { y, mo, day }; showCalendar(); };
 
 /* 直しノート：要復習の問題で選んだ記述を、学習項目ごとにまとめる */
 function noteList() {
@@ -227,6 +279,7 @@ function showRound(mode, start) {
   paint(`<h1 tabindex="-1">${r.length}問おわり</h1><p class="big">${ok}<small> / ${r.length}問 正解</small></p>
     <ul class="round">${r.map((a) => `<li><i class="${a.ok ? 'ok' : 'ng'}"></i><span>${esc(D.topics[byId.get(a.id).t][1])}</span></li>`).join('')}</ul>
     <p>${over ? '今日の復習はこれで終わりです。' : ''}${ok < r.length ? '間違えた問題は直しノートに入り、明日の「今日の復習」にも出ます。' : ''}ここで閉じても記録は残ります。</p>
+    <p class="today-line">${todayText(daily())}</p>
     <div class="foot"><button class="primary" data-go="${over ? 'all' : mode}">${over ? `新しい${ROUND}問を解く` : mode === 'due' ? '復習を続ける' : `もう${ROUND}問`}</button><div class="two"><button id="notes">直しノート</button><button id="home">ホームへ</button></div></div>`);
 }
 function installNote() {
@@ -337,6 +390,14 @@ main.addEventListener('click', (e) => {
     window.scrollTo(0, y);
     return main.querySelector(`[data-card="${id}"]`).focus({ preventScroll: true });
   }
+  if (b.dataset.day || b.dataset.month) { // 押した場所のまま描き直す
+    const y = window.scrollY, key = b.dataset.day ? `[data-day="${b.dataset.day}"]` : `[data-month="${b.dataset.month}"]:enabled`;
+    if (b.dataset.day) cal.day = Number(b.dataset.day);
+    else { const d = new Date(Date.UTC(cal.y, cal.mo + Number(b.dataset.month), 1)); cal.y = d.getUTCFullYear(); cal.mo = d.getUTCMonth(); }
+    showCalendar();
+    window.scrollTo(0, y);
+    return main.querySelector(key)?.focus({ preventScroll: true });
+  }
   if (b.dataset.pick) {
     picked = Number(b.dataset.pick);
     main.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', x === b));
@@ -344,7 +405,7 @@ main.addEventListener('click', (e) => {
     return;
   }
   ({
-    home: showHome, compare: showCompare, flip: () => { deck.open = true; showCard(); }, notes: () => { sheet = true; open.clear(); showNotes(); },
+    home: showHome, calendar: () => openCalendar(), compare: showCompare, flip: () => { deck.open = true; showCard(); }, notes: () => { sheet = true; open.clear(); showNotes(); },
     sheet: () => { sheet = !sheet; open.clear(); showNotes(); }, resume: showQuestion, answer, retry,
     next: () => go(S.current.mode, S.current.start),
     export: exportFile,
