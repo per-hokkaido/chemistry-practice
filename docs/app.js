@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const MARK = ['①', '②', '③', '④'];
 const AREAS = ['理論', '無機', '有機', '高分子'];
 const ROUND = 5; // ながら勉強用に、1回を5問で区切る
-let D, S, byId, picked = null, saveError = false, sheet = true, open = new Set(), deck = null, ox = null, oxPool;
+let D, S, byId, picked = null, saveError = false, sheet = true, open = new Set(), deck = null;
 
 /* ---------- 記録 ---------- */
 async function commit(replace = false) {
@@ -51,6 +51,11 @@ function nextIn(mode, start) {
       .sort((a, b) => last.get(a.id).t - last.get(b.id).t)[0];
   }
   if (mode === 'due') return dueList()[0];
+  if (D.topics[mode]) { // つまずいている項目：その記述が出てくる問題を、間違えた → 初めて → 正解(古い順) で
+    const rank = (q) => (!last.has(q.id) ? 1 : last.get(q.id).ok ? 2 : 0);
+    return D.questions.filter((q) => topicsIn(q).has(mode) && !(last.get(q.id)?.t > start))
+      .sort((a, b) => rank(a) - rank(b) || (last.get(a.id)?.t || 0) - (last.get(b.id)?.t || 0))[0];
+  }
   return D.questions.find((q) => !last.has(q.id) && (mode === 'all' || areaOf(q) === mode));
 }
 const roundOf = (start) => S.attempts.filter((a) => a.k === 'q' && a.t > start);
@@ -85,7 +90,6 @@ function showHome() {
       <p class="legend"><span><i class="ok"></i>正解 ${done - wrong}</span><span><i class="ng"></i>要復習 ${wrong}</span></p></div>
     ${installNote()}
     ${weekStrip()}
-    <button class="ox-start" data-ox=""><b aria-label="○×"><i>${MARU}</i><i>${BATSU}</i></b><span>記述を1つずつ<small>${OX}問</small></span></button>
     <div class="plate">${rows}</div>
     ${weakList()}
     <div class="decks">${deckButton('color')}${deckButton('shape')}</div>
@@ -95,7 +99,7 @@ function showHome() {
       <div class="tools"><button id="export">記録を書き出す</button><button id="import">記録を読み込む</button><button id="reset">記録を消す</button></div></details>
     <details class="record about"><summary>このアプリについて・出典</summary>
       <p>出典：大学入学共通テスト「化学」（2021〜2026年度の本試験、追・再試験、2021年度第2日程）の問題（大学入試センター <a href="https://www.dnc.ac.jp/" target="_blank" rel="noopener">https://www.dnc.ac.jp/</a>）を加工して作成。</p>
-      <p>選択肢には書きかえたものがあります。解説、類題、○×、図、カードは、このアプリで作成したものです。大学入試センターが作成・監修したものではありません。</p></details>
+      <p>選択肢には書きかえたものがあります。解説、類題、図、カードは、このアプリで作成したものです。大学入試センターが作成・監修したものではありません。</p></details>
     <p id="msg" role="status"></p>
     <div class="foot">${c ? `<button class="primary" id="resume">続きから<small>${Math.min(ROUND, roundOf(c.start).length)} / ${ROUND}問</small></button>` : due ? dueBtn('primary') : fresh('primary')}
       <div class="two">${c ? (due ? dueBtn('') : '') : (due ? fresh('') : '')}<button class="red${due ? '' : ' wide'}" id="notes">直しノート<small>${wrong}問</small></button></div></div>`);
@@ -272,60 +276,22 @@ function showCompare() { // 似た物質を並べて、違いを見る
     <table class="tests"><tr><th>物質</th><th>FeCl₃で<br>呈色</th><th>NaHCO₃で<br>CO₂</th></tr>${test.map(([i, a, b]) => `<tr><td>${shape(i, false)}</td><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
     <p>酸の強さは、安息香酸 ＞ 炭酸 ＞ フェノール。</p><div class="foot"><button class="primary" data-deck="shape">構造式カードを${ROUND}枚</button></div>`);
 }
-/* ○×モード：記述を1つずつ。記録は k:'s'、id は記述番号、p は 1=○ 2=× */
-const OX = 10;
-const MARU = '<svg class="mk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>', BATSU = '<svg class="mk" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
-let range = ''; // '' はすべての分野
-try { range = localStorage.getItem('ox-range') || ''; } catch { /* 覚えられなくても動く */ }
-function startOx({ topic = '', ids } = {}) {
-  if (!ids) {
-    const last = new Map(), due = schedule('s'), today = dayOf(Date.now());
-    for (const a of S.attempts) if (a.k === 's') last.set(a.id, a);
-    const rank = (i) => (due.has(i) && due.get(i).due <= today ? 0 : !last.has(i) ? 1 : !last.get(i).ok ? 2 : 3); // 期日 → 初めて → 間違えた → 正解(古い順)
-    const pool = [...oxPool.keys()].filter((i) => { const t = D.options[i][3]; return topic ? t === topic : !range || D.topics[t][0] === range; })
-      .map((i) => [i, rank(i), last.get(i)?.t || 0, Math.random()]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
-    const used = new Set(); // 1回の中では項目を重ねない（反対の記述が並ぶと答えが分かるため）
-    ids = pool.filter(([i]) => { const t = D.options[i][3]; if (topic) return true; if (used.has(t)) return false; used.add(t); return true; }).slice(0, OX).map(([i]) => i);
-    ids = ids.map((i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
-  }
-  ox = { topic, ids, at: 0, p: 0, ok: [], t: 0 };
-  showOx();
-}
-const pointBox = (id) => `<section class="point"><h2>${esc(D.topics[id][1])}</h2><p>${esc(D.topics[id][2])}</p>${topicFig(id)}</section>`;
-function showOx() {
-  const { ids, at, p, topic } = ox;
-  if (at >= ids.length) return showOxEnd();
-  const id = ids[at], [text, truth, why, t] = D.options[id], right = p && (p === 1) === !!truth, shown = new Set();
-  const pick = topic ? `<span>${esc(D.topics[topic][1])}</span>` : `<select id="range" aria-label="出す分野"><option value="">すべての分野</option>${AREAS.map((v) => `<option${v === range ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
-  paint(`<div class="bar"><button id="home">ホームへ</button>${pick}</div>
-    <p class="dots" style="grid-template-columns:repeat(${ids.length},1fr)" role="img" aria-label="${ids.length}問中${at + 1}問目">${ids.map((_, i) => `<i class="${i < at ? (ox.ok[i] ? 'on' : 'bad') : i === at ? 'now' : ''}"></i>`).join('')}</p>
-    <div class="say${p ? ' done' : ''}"><p class="head">${esc(oxPool.get(id))}</p><h1 tabindex="-1">${esc(text)}</h1></div>
-    ${p ? `<div role="status"><p class="result ${right ? 'ok' : 'ng'}">${right ? '正解' : '不正解'}<small>答えは ${truth ? '○（正しい）' : '×（誤り）'}</small></p><p>${esc(why)}</p>${colorChips(id, shown)}${shapeChips(id, shown)}</div>
-      ${right ? `<details class="record"><summary>要点を見る</summary>${pointBox(t)}</details>` : pointBox(t)}` : ''}
-    <div class="foot">${p ? `<button class="primary" id="ox-next">${at + 1 < ids.length ? '次へ' : '結果を見る'}</button>` : `<div class="two maru"><button data-tf="1" aria-label="○ 正しい">${MARU}</button><button data-tf="2" aria-label="× 誤り">${BATSU}</button></div>`}</div>`);
-}
-function showOxEnd() {
-  const { ids, ok, topic } = ox, miss = ids.filter((_, i) => !ok[i]);
-  paint(`<h1 tabindex="-1">${ids.length}問おわり</h1><p class="big">${ids.length - miss.length}<small> / ${ids.length}問 正解</small></p>
-    ${miss.length ? `<ul class="cards">${miss.map((i) => { const o = D.options[i]; return `<li class="missed"><span class="tag">${esc(oxPool.get(i))}</span><p>${esc(o[0])}</p><p class="why"><b>${o[1] ? '○ 正しい' : '× 誤り'}</b>　${esc(o[2])}</p></li>`; }).join('')}</ul><p>間違えた記述は、明日からの○×で先に出ます。</p>` : ''}
-    ${topic ? pointBox(topic) : ''}
-    <p class="today-line">${todayText(daily())}</p>
-    <div class="foot"><button class="primary" ${miss.length ? 'id="ox-miss"' : 'data-ox=""'}>${miss.length ? `間違えた${miss.length}問をもう一度` : `次の${OX}問`}</button><div class="two">${miss.length ? `<button data-ox="">次の${OX}問</button>` : ''}<button id="home"${miss.length ? '' : ' class="wide"'}>ホームへ</button></div></div>`);
-}
-
 /* つまずいている項目：項目ごとに最近5回を見て、間違いの多い3つ。続けて2回正解したら外す */
+const topicsIn = (q) => new Set(q.o.map((i) => D.options[i][3]));
 function weakTopics() {
   const m = new Map();
   for (const a of S.attempts) {
-    const o = a.k === 's' ? D.options[a.id] : a.k === 'c' ? null : D.options[get(a)?.o[a.p - 1]]; // 問題では、選んだ記述の項目を見る
-    if (o) m.set(o[3], [...(m.get(o[3]) || []), a].slice(-5));
+    const q = 'qv'.includes(a.k) && get(a);
+    if (!q) continue;
+    // 間違えたら、選んだ記述の項目だけ。正解なら、4つとも見分けられたとみなす
+    for (const id of a.ok ? topicsIn(q) : [D.options[q.o[a.p - 1]][3]]) m.set(id, [...(m.get(id) || []), a].slice(-5));
   }
   return [...m].map(([id, r]) => ({ id, n: r.length, miss: r.filter((a) => !a.ok).length, t: r.at(-1).t, over: r.length > 1 && r.slice(-2).every((a) => a.ok) }))
     .filter((x) => x.miss && !x.over).sort((a, b) => b.miss - a.miss || a.n - b.n || b.t - a.t).slice(0, 3);
 }
 function weakList() {
   const w = weakTopics();
-  return w.length ? `<section class="weak"><h2>つまずいている項目</h2>${w.map((x) => `<button data-ox="${x.id}"><span><small>${D.topics[x.id][0]}</small>${esc(D.topics[x.id][1])}</span><span class="cnt">最近${x.n}回で${x.miss}回 間違い</span></button>`).join('')}</section>` : '';
+  return w.length ? `<section class="weak"><h2>つまずいている項目</h2>${w.map((x) => `<button data-go="${x.id}"><span><small>${D.topics[x.id][0]}</small>${esc(D.topics[x.id][1])}</span><span class="cnt">最近${x.n}回で${x.miss}回 間違い</span></button>`).join('')}</section>` : '';
 }
 
 function nextReview(c) { // 答えた後に、次にいつ出るかを知らせる
@@ -341,7 +307,7 @@ function showRound(mode, start) {
     <ul class="round">${r.map((a) => `<li><i class="${a.ok ? 'ok' : 'ng'}"></i><span>${esc(D.topics[byId.get(a.id).t][1])}</span></li>`).join('')}</ul>
     <p>${over ? '今日の復習はこれで終わりです。' : ''}${ok < r.length ? '間違えた問題は直しノートに入り、明日の「今日の復習」にも出ます。' : ''}ここで閉じても記録は残ります。</p>
     <p class="today-line">${todayText(daily())}</p>
-    <div class="foot"><button class="primary" data-go="${over ? 'all' : mode}">${over ? `新しい${ROUND}問を解く` : mode === 'due' ? '復習を続ける' : `もう${ROUND}問`}</button><div class="two"><button id="notes">直しノート</button><button id="home">ホームへ</button></div></div>`);
+    <div class="foot"><button class="primary" data-go="${over ? 'all' : mode}">${over ? `新しい${ROUND}問を解く` : mode === 'due' ? '復習を続ける' : D.topics[mode] ? 'この項目をもう一度' : `もう${ROUND}問`}</button><div class="two"><button id="notes">直しノート</button><button id="home">ホームへ</button></div></div>`);
 }
 function installNote() {
   const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -436,14 +402,6 @@ main.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.go) return go(b.dataset.go);
   if (b.dataset.deck) return startCards(b.dataset.deck);
-  if (b.dataset.ox !== undefined) return startOx({ topic: b.dataset.ox });
-  if (b.dataset.tf) {
-    const p = Number(b.dataset.tf), id = ox.ids[ox.at], ok = (p === 1) === !!D.options[id][1];
-    S.attempts.push({ t: Date.now(), k: 's', id, p, ok });
-    ox.p = p; ox.ok.push(ok); ox.t = e.timeStamp;
-    commit();
-    return showOx();
-  }
   if (b.dataset.cardOk) {
     const ok = b.dataset.cardOk === '1';
     S.attempts.push({ t: Date.now(), k: 'c', id: deck.ids[deck.at], p: ok ? 1 : 2, ok });
@@ -476,8 +434,6 @@ main.addEventListener('click', (e) => {
   ({
     home: showHome, calendar: () => openCalendar(), compare: showCompare, flip: () => { deck.open = true; showCard(); }, notes: () => { sheet = true; open.clear(); showNotes(); },
     sheet: () => { sheet = !sheet; open.clear(); showNotes(); }, resume: showQuestion, answer, retry,
-    'ox-next': () => { if (e.timeStamp - ox.t < 300) return; ox.at += 1; ox.p = 0; showOx(); }, // 二度押しで解説を飛ばさない
-    'ox-miss': () => startOx({ topic: ox.topic, ids: ox.ids.filter((_, i) => !ox.ok[i]) }),
     next: () => go(S.current.mode, S.current.start),
     export: exportFile,
     import: () => $('#file').click(),
@@ -489,19 +445,12 @@ main.addEventListener('click', (e) => {
     },
   })[b.id]?.();
 });
-main.addEventListener('change', (e) => {
-  if (e.target.id !== 'range') return;
-  range = e.target.value;
-  try { localStorage.setItem('ox-range', range); } catch { /* 覚えられなくても動く */ }
-  startOx();
-});
 $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
 $('#save-retry').addEventListener('click', () => commit());
 
 /* ---------- 起動 ---------- */
 try {
   D = await (await fetch('data.json')).json();
-  oxPool = new Map(Object.entries(D.ox).flatMap(([h, v]) => v.map((i) => [String(i), h]))); // 記述番号 → 主題
   byId = new Map(D.questions.map((q) => [q.id, q]));
   S = await store.load();
   store.askPersistent();

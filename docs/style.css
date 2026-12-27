@@ -107,14 +107,7 @@ table{border-collapse:collapse;width:100%;font-size:.95rem;background:var(--card
 .key{font-size:.82rem;color:var(--sub);margin-top:10px}.key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
 .day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:6px 0 16px}.day h2{margin:0;font-size:.95rem;color:var(--sub)}.day p{margin:.1em 0}.day b{font-size:1.4rem}
 
-/* ○×モード・つまずいている項目・出典 */
-.ox-start{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;border-radius:14px;border:2px solid var(--main);color:var(--ink);margin-bottom:12px;padding:6px 16px}.ox-start b{font-size:1.7rem;line-height:1;display:flex;gap:4px}.ox-start i{font-style:normal;color:var(--ok)}.ox-start i+i{color:var(--ng)}.ox-start span{font-weight:700;flex:1;display:flex;justify-content:space-between;align-items:baseline}.ox-start small{font-weight:500;color:var(--sub)}
-.say{flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px 0}.say.done{flex:none;padding:10px 0 0}.say h1{font-size:1.45rem;line-height:1.6;margin:.2em 0}.say.done h1{font-size:1.15rem}.say .head{color:var(--sub);font-size:.92rem;margin:0}
-.maru button{min-height:104px;font-size:3.4rem;line-height:1;color:var(--ok);border-width:2px;border-color:var(--ok);padding:0}.maru button+button{color:var(--ng);border-color:var(--ng)}
-.dots .bad{background:var(--ng)}.result small{font-size:.95rem;font-weight:500;color:var(--ink);margin-left:12px}
-#range{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:4px 10px;max-width:60%}
-.missed{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ng);border-radius:10px;padding:10px 14px}.missed p{margin:.1em 0}
+/* つまずいている項目・出典 */
 .weak{margin-top:14px}.weak h2{margin:0 0 6px;font-size:.95rem}.weak button{display:block;width:100%;text-align:left;color:var(--ink);margin-bottom:8px;padding:8px 14px}.weak span{display:block;line-height:1.5}.weak small{color:var(--sub);margin-right:8px}.weak .cnt{font-size:.82rem;color:var(--ng)}
 .about{margin-top:0}.about a{color:var(--main);overflow-wrap:anywhere}.src{margin:0 0 14px;font-size:.82rem}
-.mk{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round}.maru .mk{width:58px;height:58px;margin:auto;stroke-width:3}
 .record summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 0 0 10px}.record[open] summary::after{transform:rotate(-135deg);margin-top:4px}

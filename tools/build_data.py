@@ -1,7 +1,7 @@
 """問題データベース(sqlite)から、アプリが読む docs/data.json を作る。
 使い方: python3 tools/build_data.py chemistry_adaptive.sqlite
 問題ID・類題番号は学習記録と結びつくので、公開後は付け直さないこと。"""
-import json, pathlib, re, sqlite3, sys
+import json, pathlib, sqlite3, sys
 
 src = pathlib.Path(sys.argv[1]).resolve()
 out = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data.json"
@@ -61,18 +61,6 @@ for i, (_, t, p, ks) in topics.items():
     assert all(k in p for k in ks), f"{i} 赤シートの語句が要点の文にない: {ks}"
 assert all(len(v["o"]) == 4 for v in variants.values())
 
-# ○×モード：記述を1つだけで出すので、元の問題文の主題を前置きにする {主題: [記述番号]}
-OX_SKIP = {999}  # 1つだけでは解釈が分かれる記述
-OX_HEAD = {"負の疎水コロイドに等濃度の塩化物水溶液を加える。凝析": "負の疎水コロイドに等濃度の塩化物水溶液を加えたときの凝析",
-           "Fe²⁺とS²⁻を含む各溶液の混合直後のイオン積をQ、溶解度積をKとする。": "FeSの沈殿（混合直後のイオン積Q、溶解度積K）"}
-ox = {}
-for q in [*questions, *variants.values()]:
-    m = re.fullmatch(r"(.+?)(?:について、?)?(?:正しいもの|誤っているもの)を一つ選べ。", q["s"])
-    ids = ox.setdefault(OX_HEAD.get(m[1], m[1]), set())
-    ids.update(o for o in q["o"] if o not in OX_SKIP)
-ox = {h: sorted(v) for h, v in ox.items()}
-assert len({o for v in ox.values() for o in v}) == sum(map(len, ox.values())), "同じ記述に主題が2つある"
-
-out.write_text(json.dumps(dict(ox=ox, topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes, figs=figs),
+out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes, figs=figs),
                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(f"○× {sum(map(len, ox.values()))} / 元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")
+print(f"元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")
