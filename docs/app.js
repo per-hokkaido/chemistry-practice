@@ -302,7 +302,7 @@ function showOx() {
     <div class="say${p ? ' done' : ''}"><p class="head">${esc(oxPool.get(id))}</p><h1 tabindex="-1">${esc(text)}</h1></div>
     ${p ? `<div role="status"><p class="result ${right ? 'ok' : 'ng'}">${right ? '正解' : '不正解'}<small>答えは ${truth ? '○（正しい）' : '×（誤り）'}</small></p><p>${esc(why)}</p>${colorChips(id, shown)}${shapeChips(id, shown)}</div>
       ${right ? `<details class="record"><summary>要点を見る</summary>${pointBox(t)}</details>` : pointBox(t)}` : ''}
-    <div class="foot">${p ? `<button class="primary" id="ox-next">${at + 1 < ids.length ? '次へ' : '結果を見る'}</button>` : '<div class="two maru"><button data-tf="1" aria-label="○ 正しい">${MARU}</button><button data-tf="2" aria-label="× 誤り">${BATSU}</button></div>'}</div>`);
+    <div class="foot">${p ? `<button class="primary" id="ox-next">${at + 1 < ids.length ? '次へ' : '結果を見る'}</button>` : `<div class="two maru"><button data-tf="1" aria-label="○ 正しい">${MARU}</button><button data-tf="2" aria-label="× 誤り">${BATSU}</button></div>`}</div>`);
 }
 function showOxEnd() {
   const { ids, ok, topic } = ox, miss = ids.filter((_, i) => !ok[i]);
