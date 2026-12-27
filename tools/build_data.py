@@ -1,7 +1,7 @@
 """問題データベース(sqlite)から、アプリが読む docs/data.json を作る。
 使い方: python3 tools/build_data.py chemistry_adaptive.sqlite
 問題ID・類題番号は学習記録と結びつくので、公開後は付け直さないこと。"""
-import json, pathlib, sqlite3, sys
+import json, pathlib, re, sqlite3, sys
 
 src = pathlib.Path(sys.argv[1]).resolve()
 out = pathlib.Path(__file__).resolve().parent.parent / "docs" / "data.json"
@@ -20,8 +20,10 @@ for q, p, v, h in db.execute("select question_id,wrong_position,variant_id,hint 
 for v, o, a in db.execute("select variant_id,option_id,is_answer from variant_options order by variant_id,position"):
     vopts.setdefault(v, []).append((o, a))
 answers = dict(db.execute("select question_id,position from choices where is_answer=1"))
-questions = [dict(id=i, no=n, t=t, s=s, o=links[i], a=answers[i], r=routes[i])
-             for i, n, t, s in db.execute("select id,no,topic_id,stem from questions order by no")]
+EXAM = {"本試": "本試験", "追再": "追・再試験", "第1": "第1日程", "第2": "第2日程"}
+exam = lambda e: f"20{e[:2]}年度 {EXAM[e[2:]]}"  # もとの問題の出典
+questions = [dict(id=i, no=n, t=t, s=s, o=links[i], a=answers[i], r=routes[i], e=f"{exam(e)} {sec}")
+             for i, n, t, s, e, sec in db.execute("select id,no,topic_id,stem,exam,section from questions order by no")]
 variants = {v: dict(s=s, o=[o for o, _ in vopts[v]], a=[a for _, a in vopts[v]].index(1) + 1)
             for v, s in db.execute("select variant_id,stem from variants")}
 
@@ -59,6 +61,18 @@ for i, (_, t, p, ks) in topics.items():
     assert all(k in p for k in ks), f"{i} 赤シートの語句が要点の文にない: {ks}"
 assert all(len(v["o"]) == 4 for v in variants.values())
 
-out.write_text(json.dumps(dict(topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes, figs=figs),
+# ○×モード：記述を1つだけで出すので、元の問題文の主題を前置きにする {主題: [記述番号]}
+OX_SKIP = {999}  # 1つだけでは解釈が分かれる記述
+OX_HEAD = {"負の疎水コロイドに等濃度の塩化物水溶液を加える。凝析": "負の疎水コロイドに等濃度の塩化物水溶液を加えたときの凝析",
+           "Fe²⁺とS²⁻を含む各溶液の混合直後のイオン積をQ、溶解度積をKとする。": "FeSの沈殿（混合直後のイオン積Q、溶解度積K）"}
+ox = {}
+for q in [*questions, *variants.values()]:
+    m = re.fullmatch(r"(.+?)(?:について、?)?(?:正しいもの|誤っているもの)を一つ選べ。", q["s"])
+    ids = ox.setdefault(OX_HEAD.get(m[1], m[1]), set())
+    ids.update(o for o in q["o"] if o not in OX_SKIP)
+ox = {h: sorted(v) for h, v in ox.items()}
+assert len({o for v in ox.values() for o in v}) == sum(map(len, ox.values())), "同じ記述に主題が2つある"
+
+out.write_text(json.dumps(dict(ox=ox, topics=topics, options=options, questions=questions, variants=variants, colors=colors, chips=chips, structures=structures, shapes=shapes, figs=figs),
                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(f"元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")
+print(f"○× {sum(map(len, ox.values()))} / 元問題 {len(questions)} / 類題 {len(variants)} / {out.stat().st_size // 1024} KB")
